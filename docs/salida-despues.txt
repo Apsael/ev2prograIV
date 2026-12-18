@@ -1,0 +1,12 @@
+Venta: 20 x Paracetamol 500 mg (NORMAL) = Bs 30.00
+Venta: 10 x Amoxicilina 500 mg (TERCERA_EDAD) = Bs 24.00
+  [Compras] Pedir reposici├│n de Amoxicilina 500 mg: quedan 2
+  [Regente] Stock bajo de Amoxicilina 500 mg
+Venta: 8 x Paracetamol 500 mg (SEGURO) = Bs 3.60
+  [Compras] Pedir reposici├│n de Paracetamol 500 mg: quedan 2
+  [Regente] Stock bajo de Paracetamol 500 mg
+Venta: 5 x Ibuprofeno 400 mg (EMPLEADO) = Bs 9.00
+Venta: 25 x Ibuprofeno 400 mg (CONVENIO) = Bs 42.50
+  [Compras] Pedir reposici├│n de Ibuprofeno 400 mg: quedan 10
+  [Regente] Stock bajo de Ibuprofeno 400 mg
+  [Due├▒a] Stock bajo de Ibuprofeno 400 mg
