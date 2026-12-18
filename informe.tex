@@ -7,6 +7,8 @@
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{float}
 \geometry{margin=2.2cm}
 
 \definecolor{codebg}{RGB}{248,248,248}
@@ -165,6 +167,20 @@ Venta: 25 x Ibuprofeno 400 mg (CONVENIO) = Bs 42.50      <- nuevo tipo
   [Regente] Stock bajo de Ibuprofeno 400 mg
   [Duena] Stock bajo de Ibuprofeno 400 mg                <- nuevo aviso
 \end{lstlisting}
+
+\subsection{Capturas de ejecuci\'on}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{docs/captura-antes.png}
+  \caption{Salida del programa original (antes de refactorizar).}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{docs/captura-despues.png}
+  \caption{Salida tras la refactorizaci\'on, incluyendo los dos cambios solicitados (CONVENIO y aviso Due\~na).}
+\end{figure}
 
 \section{Conclusi\'on}
 La refactorizaci\'on elimina los \texttt{if/else} y los avisos hardcodeados, desacoplando reglas y notificaciones de la clase \texttt{Farmacia}. Gracias a \textbf{Strategy} y \textbf{Observer}, los nuevos requisitos (cliente \texttt{CONVENIO} y aviso \texttt{[Due\~na]}) se incorporaron extendiendo el sistema (nuevas clases + registro) \textbf{sin modificar} \texttt{Vender} ni \texttt{Farmacia}, manteniendo la salida original intacta.
