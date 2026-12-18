@@ -1,0 +1,172 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{parskip}
+\geometry{margin=2.2cm}
+
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codeframe}{RGB}{200,200,200}
+\lstdefinestyle{csharp}{
+  language=[Sharp]C,
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  tabsize=4,
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!40!black},
+  stringstyle=\color{orange!60!black}
+}
+
+\title{Informe --- Caso 1: Refactorizaci\'on Farmacia\\\large Programaci\'on IV}
+\author{Apsael}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Repositorio}
+C\'odigo fuente completo (antes/despu\'es, capturas y proyecto ejecutable):\\
+\url{https://github.com/Apsael/ev2prograIV}
+
+\section{Descripci\'on del problema}
+El programa registra ventas de mostrador: calcula el descuento seg\'un el tipo de cliente, descuenta el stock y avisa cuando un producto llega a su m\'inimo. El programa funcionaba correctamente; el problema era de \textbf{dise\~no}: costaba modificarlo sin tocar c\'odigo existente.
+
+\section{Problemas de dise\~no identificados (antes)}
+
+\subsection{Problema 1 --- Descuentos en \texttt{Vender} (OCP / SRP)}
+En \texttt{Farmacia.Vender} el descuento se calcula con una cadena de \texttt{if/else} sobre el \texttt{string tipoCliente}. Esto obliga a \textbf{modificar \texttt{Vender}} para agregar un nuevo tipo (por ejemplo \texttt{CONVENIO}), mezclando en un solo m\'etodo la l\'ogica de venta con la regla de cada descuento (viola el principio Abierto/Cerrado y la responsabilidad \'unica).
+
+\subsection{Problema 2 --- Avisos de stock hardcodeados (OCP / acoplamiento)}
+Cuando \texttt{Stock <= Minimo}, \texttt{Farmacia} imprime directamente los avisos \texttt{[Compras]} y \texttt{[Regente]}. Para agregar un tercer aviso (\texttt{[Due\~na]}) habr\'ia que \textbf{modificar la clase \texttt{Farmacia}}. La clase queda acoplada a destinatarios concretos.
+
+\section{Patrones aplicados}
+
+\begin{itemize}
+  \item \textbf{Strategy} (Problema 1): se define la interfaz \texttt{IDescuento} (\texttt{TipoCliente} + \texttt{Calcular(importe)}) y una clase por tipo: \texttt{DescuentoNormal}, \texttt{DescuentoTerceraEdad}, \texttt{DescuentoSeguro} (70\% tope Bs 15), \texttt{DescuentoEmpleado} y \texttt{DescuentoConvenio} (15\%). \texttt{Farmacia} recibe las estrategias y delega el c\'alculo; \texttt{Vender} ya no conoce reglas concretas.
+  \item \textbf{Observer} (Problema 2): se define \texttt{IStockObserver.Notificar(Producto)} con \texttt{AvisoCompras}, \texttt{AvisoRegente} y \texttt{AvisoDuena}. \texttt{Farmacia} mantiene una lista de observadores y los notifica al llegar al m\'inimo; se suscriben desde \texttt{Program.cs}.
+\end{itemize}
+
+\textbf{Resultado:} agregar \texttt{CONVENIO} solo requiri\'o crear \texttt{DescuentoConvenio} y registrarlo en \texttt{Program.cs} (sin tocar \texttt{Vender}). Agregar el aviso \texttt{[Due\~na]} solo requiri\'o crear \texttt{AvisoDuena} y registrarlo con \texttt{AgregarObservador} (sin tocar \texttt{Farmacia}).
+
+\section{C\'odigo antes (original)}
+\begin{lstlisting}[style=csharp, caption={Program.cs original (resumido: l\'ogica relevante)}]
+public void Vender(string nombre, int cantidad, string tipoCliente)
+{
+    Producto p = productos.Find(x => x.Nombre == nombre)!;
+    decimal importe = p.Precio * cantidad;
+
+    decimal descuento = 0;
+    if (tipoCliente == "NORMAL")
+        descuento = 0;
+    else if (tipoCliente == "TERCERA_EDAD")
+        descuento = importe * 0.20m;
+    else if (tipoCliente == "SEGURO") {
+        descuento = importe * 0.70m;
+        if (descuento > 15) descuento = 15;
+    }
+    else if (tipoCliente == "EMPLEADO")
+        descuento = importe * 0.10m;
+
+    decimal total = importe - descuento;
+    p.Stock -= cantidad;
+    Console.WriteLine($"Venta: {cantidad} x {nombre} ({tipoCliente}) = Bs {total:0.00}");
+
+    if (p.Stock <= p.Minimo)
+    {
+        Console.WriteLine($"  [Compras] Pedir reposicion de {nombre}: quedan {p.Stock}");
+        Console.WriteLine($"  [Regente] Stock bajo de {nombre}");
+    }
+}
+\end{lstlisting}
+
+\section{C\'odigo despu\'es (refactorizado)}
+
+\begin{lstlisting}[style=csharp, caption={Strategy: contrato y nueva estrategia CONVENIO (sin tocar Vender)}]
+public interface IDescuento {
+    string TipoCliente { get; }
+    decimal Calcular(decimal importe);
+}
+
+public class DescuentoConvenio : IDescuento {
+    public string TipoCliente => "CONVENIO";
+    public decimal Calcular(decimal importe) => importe * 0.15m;
+}
+// (analogamente: Normal, TerceraEdad, Seguro con tope Bs 15, Empleado)
+\end{lstlisting}
+
+\begin{lstlisting}[style=csharp, caption={Observer: contrato y nuevo aviso Due\~na (sin tocar Farmacia)}]
+public interface IStockObserver {
+    void Notificar(Producto producto);
+}
+
+public class AvisoDuena : IStockObserver {
+    public void Notificar(Producto producto) {
+        Console.WriteLine($"  [Duena] Stock bajo de {producto.Nombre}");
+    }
+}
+// (analogamente: AvisoCompras, AvisoRegente)
+\end{lstlisting}
+
+\begin{lstlisting}[style=csharp, caption={Farmacia.Vender delega en Strategy y Observer (cerrada a modificaci\'on)}]
+public void Vender(string nombre, int cantidad, string tipoCliente)
+{
+    Producto p = productos.Find(x => x.Nombre == nombre)!;
+    decimal importe = p.Precio * cantidad;
+
+    if (!descuentos.TryGetValue(tipoCliente, out var estrategia))
+        throw new ArgumentException($"Tipo de cliente no soportado: {tipoCliente}");
+
+    decimal total = importe - estrategia.Calcular(importe);
+    p.Stock -= cantidad;
+    Console.WriteLine($"Venta: {cantidad} x {nombre} ({tipoCliente}) = Bs {total:0.00}");
+
+    if (p.Stock <= p.Minimo)
+        foreach (var obs in observadores) obs.Notificar(p);
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=csharp, caption={Composici\'on en Program.cs (registro de estrategias/observadores)}]
+var descuentos = new IDescuento[] {
+    new DescuentoNormal(), new DescuentoTerceraEdad(),
+    new DescuentoSeguro(), new DescuentoEmpleado(),
+    new DescuentoConvenio(), // NUEVO: sin modificar Vender
+};
+var farmacia = new Farmacia(descuentos);
+farmacia.AgregarObservador(new AvisoCompras());
+farmacia.AgregarObservador(new AvisoRegente());
+// ... ventas originales (misma salida) ...
+farmacia.AgregarObservador(new AvisoDuena()); // NUEVO: sin modificar Farmacia
+farmacia.Vender("Ibuprofeno 400 mg", 25, "CONVENIO");
+\end{lstlisting}
+
+\section{Verificaci\'on de salida}
+Las primeras 8 l\'ineas de la ejecuci\'on refactorizada son \textbf{id\'enticas} al original. Las l\'ineas finales demuestran los dos cambios:
+
+\begin{lstlisting}[basicstyle=\ttfamily\small, frame=single]
+Venta: 20 x Paracetamol 500 mg (NORMAL) = Bs 30.00
+Venta: 10 x Amoxicilina 500 mg (TERCERA_EDAD) = Bs 24.00
+  [Compras] Pedir reposicion de Amoxicilina 500 mg: quedan 2
+  [Regente] Stock bajo de Amoxicilina 500 mg
+Venta: 8 x Paracetamol 500 mg (SEGURO) = Bs 3.60
+  [Compras] Pedir reposicion de Paracetamol 500 mg: quedan 2
+  [Regente] Stock bajo de Paracetamol 500 mg
+Venta: 5 x Ibuprofeno 400 mg (EMPLEADO) = Bs 9.00
+Venta: 25 x Ibuprofeno 400 mg (CONVENIO) = Bs 42.50      <- nuevo tipo
+  [Compras] Pedir reposicion de Ibuprofeno 400 mg: quedan 10
+  [Regente] Stock bajo de Ibuprofeno 400 mg
+  [Duena] Stock bajo de Ibuprofeno 400 mg                <- nuevo aviso
+\end{lstlisting}
+
+\section{Conclusi\'on}
+La refactorizaci\'on elimina los \texttt{if/else} y los avisos hardcodeados, desacoplando reglas y notificaciones de la clase \texttt{Farmacia}. Gracias a \textbf{Strategy} y \textbf{Observer}, los nuevos requisitos (cliente \texttt{CONVENIO} y aviso \texttt{[Due\~na]}) se incorporaron extendiendo el sistema (nuevas clases + registro) \textbf{sin modificar} \texttt{Vender} ni \texttt{Farmacia}, manteniendo la salida original intacta.
+
+\end{document}
